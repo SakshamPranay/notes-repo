@@ -2,6 +2,9 @@ import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 
+// 🔥 CHANGE THIS
+const API_URL = "https://your-backend.onrender.com";
+
 function App() {
   const [activeTab, setActiveTab] = useState("browse");
   const [file, setFile] = useState(null);
@@ -15,9 +18,10 @@ function App() {
   const [uploadDescription, setUploadDescription] = useState("");
   const [dragActive, setDragActive] = useState(false);
 
+  // ================= FETCH NOTES =================
   const getNotes = async () => {
     try {
-      const res = await axios.get("http://localhost:3000/notes");
+      const res = await axios.get(`${API_URL}/notes`);
       setNotes(res.data || []);
     } catch (error) {
       console.log("Backend connection check needed");
@@ -28,12 +32,13 @@ function App() {
     getNotes();
   }, []);
 
+  // ================= DRAG DROP =================
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
     if (e.type === "dragenter" || e.type === "dragover") {
       setDragActive(true);
-    } else if (e.type === "dragleave") {
+    } else {
       setDragActive(false);
     }
   };
@@ -53,19 +58,11 @@ function App() {
     }
   };
 
+  // ================= UPLOAD =================
   const uploadFile = async () => {
-    if (!file) {
-      setUploadStatus("Please select a file");
-      return;
-    }
-    if (!uploadSubject.trim()) {
-      setUploadStatus("Please enter a subject");
-      return;
-    }
-    if (!uploadSemester.trim()) {
-      setUploadStatus("Please select a semester");
-      return;
-    }
+    if (!file) return setUploadStatus("Please select a file");
+    if (!uploadSubject.trim()) return setUploadStatus("Enter subject");
+    if (!uploadSemester.trim()) return setUploadStatus("Select semester");
 
     const formData = new FormData();
     formData.append("file", file);
@@ -75,7 +72,7 @@ function App() {
 
     try {
       setUploadStatus("Uploading...");
-      await axios.post("http://localhost:3000/upload", formData);
+      await axios.post(`${API_URL}/upload`, formData);
       setUploadStatus("Uploaded successfully!");
       setFile(null);
       setUploadSubject("");
@@ -84,45 +81,41 @@ function App() {
       setTimeout(() => setUploadStatus(""), 3000);
       getNotes();
     } catch (error) {
+      console.error(error);
       setUploadStatus("Upload failed. Please try again.");
     }
   };
 
-  const handleDownload = (fileUrl, fileName) => {
-    if (!fileUrl) return;
-    
-    // Extract filename from file_url or use provided fileName
-    const urlFileName = fileUrl.split('/').pop().split('?')[0];
-    const downloadFileName = fileName || urlFileName || 'notes';
-    
-    // Create a temporary anchor element to trigger download
-    const link = document.createElement('a');
-    link.href = fileUrl;
-    link.download = downloadFileName;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  // ================= DOWNLOAD FIX =================
+  const handleDownload = (url) => {
+    if (!url) return;
+    window.open(url, "_blank"); // ✅ FIXED
   };
 
+  // ================= FILTER =================
   const filteredNotes = useMemo(() => {
     return notes.filter((note) => {
-      const matchSearch = !search.trim() || 
+      const matchSearch =
+        !search.trim() ||
         note.subject?.toLowerCase().includes(search.toLowerCase()) ||
         note.uploader?.toLowerCase().includes(search.toLowerCase());
-      
-      const matchSemester = !filterSemester || note.semester === filterSemester;
-      const matchSubject = !filterSubject || note.subject === filterSubject;
-      
+
+      const matchSemester =
+        !filterSemester || note.semester === filterSemester;
+
+      const matchSubject =
+        !filterSubject || note.subject === filterSubject;
+
       return matchSearch && matchSemester && matchSubject;
     });
   }, [notes, search, filterSemester, filterSubject]);
 
-  const uniqueSemesters = [...new Set(notes.map(note => note.semester))];
-  const uniqueSubjects = [...new Set(notes.map(note => note.subject))];
+  const uniqueSemesters = [...new Set(notes.map((n) => n.semester))];
+  const uniqueSubjects = [...new Set(notes.map((n) => n.subject))];
 
   return (
     <div className="app-shell">
+      {/* HEADER */}
       <header className="modern-header">
         <div className="header-container">
           <div className="header-left">
@@ -132,16 +125,10 @@ function App() {
               <p className="university-subtitle">Ghaziabad</p>
             </div>
           </div>
-          <nav className="header-nav">
-            <a href="http://lms.kiet.edu/moodle/" target="_blank" rel="noopener noreferrer" className="nav-link">KIET ERP PORTAL</a>
-            <a href="https://www.kiet.edu/#/Home" target="_blank" rel="noopener noreferrer" className="nav-link">KIET</a>
-            <a href="https://aktu.ac.in/" target="_blank" rel="noopener noreferrer" className="nav-link">AKTU</a>
-            <a href="https://www.aicte-india.org/" target="_blank" rel="noopener noreferrer" className="nav-link">AICTE</a>
-            <a href="http://lms.kiet.edu/moodle/course/index.php?categoryid=722" target="_blank" rel="noopener noreferrer" className="nav-link">Courses <span className="dropdown-arrow">▼</span></a>
-          </nav>
         </div>
       </header>
 
+      {/* NAV */}
       <nav className="modern-nav">
         <div className="nav-container">
           <button
@@ -159,175 +146,104 @@ function App() {
         </div>
       </nav>
 
-      <main className="main-content" style={{backgroundImage: 'url(/kiet-banner.webp)', backgroundSize: 'cover', backgroundPosition: 'center 60%', backgroundAttachment: 'fixed', backgroundRepeat: 'no-repeat'}}>
+      <main className="main-content">
+        {/* ================= BROWSE ================= */}
         {activeTab === "browse" && (
           <div className="page browse-page">
-            <div className="page-header">
-              <h2>Browse Study Materials</h2>
-              <p>Search through thousands of notes from your batch</p>
-            </div>
+            <h2>Browse Study Materials</h2>
 
-            <div className="search-container">
-              <div className="search-input-wrapper">
-                <input
-                  type="text"
-                  placeholder="Search by subject or uploader..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="search-input"
-                />
-              </div>
-            </div>
+            <input
+              type="text"
+              placeholder="Search..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="search-input"
+            />
 
             <div className="filters-container">
-              <select
-                value={filterSemester}
-                onChange={(e) => setFilterSemester(e.target.value)}
-                className="filter-select"
-              >
+              <select onChange={(e) => setFilterSemester(e.target.value)}>
                 <option value="">All Semesters</option>
                 {uniqueSemesters.map((sem) => (
-                  <option key={sem} value={sem}>{sem}</option>
+                  <option key={sem}>{sem}</option>
                 ))}
               </select>
-              <select
-                value={filterSubject}
-                onChange={(e) => setFilterSubject(e.target.value)}
-                className="filter-select"
-              >
+
+              <select onChange={(e) => setFilterSubject(e.target.value)}>
                 <option value="">All Subjects</option>
                 {uniqueSubjects.map((subj) => (
-                  <option key={subj} value={subj}>{subj}</option>
+                  <option key={subj}>{subj}</option>
                 ))}
               </select>
             </div>
 
             <div className="notes-grid">
-              {filteredNotes.length > 0 ? (
-                filteredNotes.map((note, index) => (
-                  <div key={index} className="note-card">
-                    <div className="card-header">
-                      <div className="card-title">{note.subject || "Untitled"}</div>
-                      <div className="card-badge">{note.semester}</div>
-                    </div>
-                    <div className="card-body">
-                      <p className="card-uploader">By {note.uploader}</p>
-                      {note.file_url && (
-                        <button 
-                          onClick={() => handleDownload(note.file_url, note.subject)}
-                          className="download-button"
-                        >
-                          Download
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty-state">
-                  <p>No notes found. Try adjusting your filters or search!</p>
+              {filteredNotes.map((note, index) => (
+                <div key={index} className="note-card">
+                  <h3>{note.subject}</h3>
+                  <p>{note.semester}</p>
+                  <p>{note.uploader}</p>
+
+                  <button
+                    onClick={() => handleDownload(note.file_url)}
+                    className="download-button"
+                  >
+                    Download
+                  </button>
                 </div>
-              )}
+              ))}
             </div>
           </div>
         )}
 
+        {/* ================= UPLOAD ================= */}
         {activeTab === "upload" && (
           <div className="page upload-page">
-            <div className="page-header">
-              <h2>Share Your Notes</h2>
-              <p>Help your classmates by uploading study materials</p>
+            <h2>Upload Notes</h2>
+
+            <div
+              className={`drag-drop-area ${dragActive ? "active" : ""}`}
+              onDragEnter={handleDrag}
+              onDragOver={handleDrag}
+              onDragLeave={handleDrag}
+              onDrop={handleDrop}
+            >
+              <input type="file" onChange={handleFileSelect} />
             </div>
 
-            <div className="upload-card">
-              <div
-                className={`drag-drop-area ${dragActive ? "active" : ""}`}
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-              >
-                <div className="drag-drop-content">
-                  <div className="upload-icon"></div>
-                  <h3>Drag and drop your file here</h3>
-                  <p>or</p>
-                  <label className="file-select-label">
-                    <input
-                      type="file"
-                      onChange={handleFileSelect}
-                      className="file-input"
-                    />
-                    <span className="browse-text">Browse Files</span>
-                  </label>
-                  <p className="file-info">PDF, DOC, DOCX up to 50MB</p>
-                </div>
-              </div>
+            {file && <p>Selected: {file.name}</p>}
 
-              {file && (
-                <div className="selected-file">
-                  <span>File selected: {file.name}</span>
-                </div>
-              )}
+            <input
+              type="text"
+              placeholder="Subject"
+              value={uploadSubject}
+              onChange={(e) => setUploadSubject(e.target.value)}
+            />
 
-              <div className="form-group">
-                <label>Subject Name *</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Data Structures, Web Development"
-                  value={uploadSubject}
-                  onChange={(e) => setUploadSubject(e.target.value)}
-                  className="form-input"
-                />
-              </div>
+            <select
+              value={uploadSemester}
+              onChange={(e) => setUploadSemester(e.target.value)}
+            >
+              <option value="">Select Semester</option>
+              <option>Semester 1</option>
+              <option>Semester 2</option>
+              <option>Semester 3</option>
+              <option>Semester 4</option>
+              <option>Semester 5</option>
+              <option>Semester 6</option>
+              <option>Semester 7</option>
+              <option>Semester 8</option>
+            </select>
 
-              <div className="form-group">
-                <label>Semester *</label>
-                <select
-                  value={uploadSemester}
-                  onChange={(e) => setUploadSemester(e.target.value)}
-                  className="form-input"
-                >
-                  <option value="">Select Semester</option>
-                  <option value="Semester 1">Semester 1</option>
-                  <option value="Semester 2">Semester 2</option>
-                  <option value="Semester 3">Semester 3</option>
-                  <option value="Semester 4">Semester 4</option>
-                  <option value="Semester 5">Semester 5</option>
-                  <option value="Semester 6">Semester 6</option>
-                  <option value="Semester 7">Semester 7</option>
-                  <option value="Semester 8">Semester 8</option>
-                </select>
-              </div>
+            <button onClick={uploadFile}>Upload</button>
 
-              <div className="form-group">
-                <label>Description (Optional)</label>
-                <textarea
-                  placeholder="Add notes about the content, topics covered, etc."
-                  value={uploadDescription}
-                  onChange={(e) => setUploadDescription(e.target.value)}
-                  className="form-textarea"
-                  rows="3"
-                />
-              </div>
-
-              {uploadStatus && (
-                <div className={`status-message ${uploadStatus.includes("successfully") ? "success" : "error"}`}>
-                  {uploadStatus}
-                </div>
-              )}
-
-              <button className="upload-button" onClick={uploadFile}>
-                Upload Notes
-              </button>
-            </div>
+            {uploadStatus && <p>{uploadStatus}</p>}
           </div>
         )}
       </main>
 
+      {/* FOOTER */}
       <footer className="modern-footer">
-        <div className="footer-content">
-          <p>&copy; 2026 KIET IT Notes Hub. Study smarter, learn together.</p>
-        </div>
+        <p>&copy; 2026 KIET IT Notes Hub</p>
       </footer>
     </div>
   );
